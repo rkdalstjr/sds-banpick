@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b1d46">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>무기 밴픽 대전</title>
+<meta name="apple-mobile-web-app-title" content="SDS 밴픽">
+<title>Supreme Dualist Stickman 밴픽 대전</title>
 <style>
 :root{--bg1:#0b1d46;--bg2:#040b22;--card:rgba(22,50,110,.55);--line:#2c5aa8;--accent:#38a0ff;--text:#eaf2ff;--muted:#8fa8d6;--win:#4ade80;--lose:#fb7185;--tie:#fbbf24;--ban:#fb7185;--pick:#4ade80;--p1:#38a0ff;--p2:#f472b6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;color:var(--text);background:radial-gradient(120% 140% at 15% 0%,var(--bg1),var(--bg2));padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;color:var(--text);background:#000;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 #app{height:100%;position:relative}
 .screen{display:none;height:100%;flex-direction:column;gap:8px;min-height:0}
 .screen.active{display:flex}
@@ -119,9 +120,14 @@ body.myturn::after{content:"";position:fixed;inset:0;pointer-events:none;box-sha
 input.err{border-color:var(--lose);animation:sh .4s}
 #toast{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;background:#7f1d1d;border:1px solid var(--lose);color:#fff;padding:8px 14px;border-radius:10px;font-size:.8rem;z-index:200;display:none;-webkit-user-select:text;user-select:text}
 body.allowPortrait #rotate{display:none!important}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{z-index:1}
+#a2hs{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px}
+#a2hs .card{max-width:440px;background:#0a0a0a;border-color:#444}
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 <div id="app">
 <div id="fx"></div><div id="banner"></div>
 <button id="btnMute" class="secondary">🔊</button>
@@ -129,7 +135,7 @@ body.allowPortrait #rotate{display:none!important}
 
 <section class="screen active" id="screen-lobby">
   <div class="split">
-    <div class="hero"><h1>⚔️ 무기 밴픽 대전</h1><p class="hint">2인: 호스트+게스트 · 3인: 플레이어 2 + 사회자 1<br>2밴 2픽 → 순서 변경 (전투 없음)</p></div>
+    <div class="hero"><h1>⚔️ Supreme Dualist Stickman 밴픽 대전</h1><p class="hint">2인: 호스트+게스트 · 3인: 플레이어 2 + 사회자 1<br>2밴 2픽 → 순서 변경 (전투 없음)</p><button id="btnA2HS" class="secondary" style="margin-top:10px">📲 홈 화면에 추가 · 전체화면</button></div>
     <div class="stack">
       <input id="inputNick" placeholder="닉네임 입력 (예: OO → OO팀)" maxlength="8" autocomplete="off" style="text-align:center;font-weight:700">
       <button id="btnCreate2" style="width:100%">방 만들기 (2인 모드)</button>
@@ -221,6 +227,7 @@ body.allowPortrait #rotate{display:none!important}
   <div class="prev hidden" id="prevRounds"></div>
 </section>
 </div>
+<div id="a2hs" class="hidden"><div class="card"><h2>📲 홈 화면에 추가</h2><p id="a2hsText" class="hint" style="text-align:left;line-height:1.6;font-size:.85rem"></p><button id="a2hsClose" style="width:100%;margin-top:8px">확인</button></div></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
@@ -1045,7 +1052,7 @@ function fxDiff(room) {
   const hl = (room.history || []).length, pl = (p.history || []).length;
   if (hl > pl) {
     const h = room.history[hl - 1], w = weaponById(h.weapon), isBan = h.action === 'ban';
-    sfx(h.action); flash(COL[h.action]); burst(COL[h.action]); if (isBan) shake();
+    sfx(h.action); flash(COL[h.action]); bgPulse(COL[h.action]); burst(COL[h.action]); if (isBan) shake();
     banner(`${isBan ? 'BAN' : 'PICK'} · ${w ? w.name : ''}`, COL[h.action]);
   } else if (mine && (p.status !== 'banpick' || room.turn !== p.turn)) sfx('turn');
 }
@@ -1099,6 +1106,89 @@ document.addEventListener('pointerdown', () => {
 });
 el('btnMute').addEventListener('click', () => { music.muted = muted; });
 el('rotateSkip').addEventListener('click', () => document.body.classList.add('allowPortrait'));
+
+/* ---------- 배경: 검정 + 하얀 모자이크 일렁임 (밴/픽 시 해당 색으로 번쩍) ---------- */
+(function () {
+  const cv = el('bg'), c2 = cv.getContext('2d');
+  let W, H, cols, rows, S, ph, sp, rn, pulse = null;
+  function size() {
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    S = Math.max(20, Math.round(Math.min(W, H) / 10)); cols = Math.ceil(W / S); rows = Math.ceil(H / S);
+    const n = cols * rows; ph = new Float32Array(n); sp = new Float32Array(n); rn = new Float32Array(n);
+    for (let i = 0; i < n; i++) { ph[i] = Math.random() * 6.28; sp[i] = .4 + Math.random() * 1.6; rn[i] = Math.random(); }
+  }
+  addEventListener('resize', size); size();
+  window.bgPulse = function (hex) {
+    const m = /#(..)(..)(..)/.exec(hex); if (!m) return;
+    pulse = { t0: performance.now(), r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+  };
+  let last = 0;
+  function draw(ts) {
+    requestAnimationFrame(draw);
+    if (document.hidden || ts - last < 33) return;
+    last = ts; const t = ts / 1000;
+    let p = 0;
+    if (pulse) { p = 1 - (performance.now() - pulse.t0) / 1100; if (p <= 0) { p = 0; pulse = null; } }
+    c2.clearRect(0, 0, W, H);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      const n = (Math.sin(x * .31 + t * .7) + Math.sin(y * .27 - t * .55) + Math.sin((x + y) * .17 + t * .4) + Math.sin(Math.hypot(x - cols / 2, y - rows / 2) * .35 - t * .9)) / 4;
+      let a = Math.max(0, n - .05) * (.55 + .45 * Math.sin(t * sp[i] + ph[i])) * .32;
+      let r = 255, g = 255, b = 255;
+      if (p > 0) {
+        a = Math.min(.95, a + p * p * (.25 + .75 * rn[i]) * .85);
+        const k = Math.min(1, (1 - p) * 3.5);          /* 처음엔 하얗게 번쩍 → 해당 색으로 */
+        r += (pulse.r - 255) * k; g += (pulse.g - 255) * k; b += (pulse.b - 255) * k;
+      }
+      if (a < .01) continue;
+      c2.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+      c2.fillRect(x * S + 1, y * S + 1, S - 2, S - 2);
+    }
+  }
+  requestAnimationFrame(draw);
+})();
+
+/* ---------- 홈 화면에 추가 / 전체화면 (iOS·Android 공통) ---------- */
+(function () {
+  const btn = el('btnA2HS');
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
+  if (standalone()) { btn.classList.add('hidden'); return; }
+  function icon(sz) {
+    const c = document.createElement('canvas'); c.width = c.height = sz; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, sz, sz);
+    g.strokeStyle = '#fff'; g.lineWidth = sz * .025; g.strokeRect(sz * .08, sz * .08, sz * .84, sz * .84);
+    g.fillStyle = '#fff'; g.font = `900 ${sz * .34}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SDS', sz / 2, sz / 2);
+    return c.toDataURL('image/png');
+  }
+  const at = document.createElement('link'); at.rel = 'apple-touch-icon'; at.href = icon(180); document.head.appendChild(at);
+  try {
+    const base = location.href.split('#')[0].split('?')[0];
+    const man = { name: 'Supreme Dualist Stickman 밴픽 대전', short_name: 'SDS 밴픽', start_url: base, scope: base.replace(/[^/]*$/, ''),
+      display: 'fullscreen', orientation: 'landscape', background_color: '#000000', theme_color: '#000000',
+      icons: [{ src: icon(192), sizes: '192x192', type: 'image/png' }, { src: icon(512), sizes: '512x512', type: 'image/png' }] };
+    const ml = document.createElement('link'); ml.rel = 'manifest';
+    ml.href = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' })); document.head.appendChild(ml);
+  } catch (e) {}
+  let dp = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; });
+  addEventListener('appinstalled', () => btn.classList.add('hidden'));
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  btn.addEventListener('click', async () => {
+    if (dp) { dp.prompt(); try { await dp.userChoice; } catch (e) {} dp = null; return; }
+    if (!ios && document.documentElement.requestFullscreen) {
+      try {
+        await document.documentElement.requestFullscreen();
+        try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+        return;
+      } catch (e) {}
+    }
+    el('a2hsText').innerHTML = ios
+      ? '1. Safari 하단의 <b>공유 버튼(□↑)</b>을 누르세요<br>2. <b>「홈 화면에 추가」</b> 선택 → 추가<br>3. 홈 화면 아이콘으로 실행하면 주소창 없이 전체화면으로 열려요'
+      : '1. 브라우저 메뉴(<b>⋮</b>)를 누르세요<br>2. <b>「앱 설치」</b> 또는 <b>「홈 화면에 추가」</b> 선택<br>3. 홈 화면 아이콘으로 실행하면 전체화면으로 열려요';
+    el('a2hs').classList.remove('hidden');
+  });
+  el('a2hsClose').addEventListener('click', () => el('a2hs').classList.add('hidden'));
+})();
 
 try { el('inputNick').value = localStorage.getItem('bpNick') || ''; } catch (e) {}
 showScreen('lobby');
