@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1d46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>무기 밴픽 대전</title>
+<style>
+:root{--bg1:#0b1d46;--bg2:#040b22;--card:rgba(22,50,110,.55);--line:#2c5aa8;--accent:#38a0ff;--text:#eaf2ff;--muted:#8fa8d6;--win:#4ade80;--lose:#fb7185;--tie:#fbbf24;--ban:#fb7185;--pick:#4ade80;--p1:#38a0ff;--p2:#f472b6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;color:var(--text);background:radial-gradient(120% 140% at 15% 0%,var(--bg1),var(--bg2));padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#app{height:100%;position:relative}
+.screen{display:none;height:100%;flex-direction:column;gap:8px;min-height:0}
+.screen.active{display:flex}
+h1{font-size:clamp(1.3rem,6vh,2rem);margin:0 0 8px;text-shadow:0 0 18px rgba(56,160,255,.6)}
+h2{font-size:1rem;margin:0 0 6px}
+button{font-family:inherit;font-size:.95rem;cursor:pointer;border:none;border-radius:12px;padding:11px 16px;background:linear-gradient(180deg,#3b9bff,#1f6fe0);color:#fff;font-weight:700;touch-action:manipulation;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.secondary{background:rgba(44,90,168,.45);border:1px solid var(--line)}
+input,select{font-family:inherit;font-size:1rem;padding:11px;border-radius:12px;border:1px solid var(--line);background:rgba(8,22,60,.7);color:var(--text);width:100%;-webkit-user-select:text;user-select:text}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;backdrop-filter:blur(4px)}
+.stack>*+*{margin-top:8px}
+.hint{color:var(--muted);font-size:.8rem;margin:4px 0}
+.hidden{display:none!important}
+.split{display:flex;gap:18px;flex:1;align-items:center;min-height:0}
+.split>*{flex:1;min-width:0}
+.hero{text-align:center}
+.topbar{display:flex;justify-content:space-between;align-items:center;flex:none}
+.topbar .info{font-size:.8rem;color:var(--muted)}
+.topbar button{padding:6px 12px;font-size:.75rem}
+.hud{display:flex;gap:10px;align-items:center;flex:none}
+.status{flex:1;padding:6px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:.9rem}
+.status .sub{margin-left:8px;font-weight:400;font-size:.72rem;color:var(--muted)}
+.timer{font-size:clamp(1.4rem,8vh,2.2rem);font-weight:800;min-width:2.2ch;text-align:center}
+.timer.urgent{color:var(--lose);animation:pl .6s infinite}
+.timer-bar{height:5px;background:rgba(44,90,168,.4);border-radius:3px;overflow:hidden;flex:none}
+.timer-bar>div{height:100%;background:var(--accent);transition:width .2s linear}
+.timer-bar.urgent>div{background:var(--lose)}
+.players{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.chip{padding:6px 12px;border-radius:999px;background:var(--card);font-size:.85rem;font-weight:700;border:2px solid transparent}
+.chip.p1{border-color:var(--p1)}.chip.p2{border-color:var(--p2)}.chip.mod{border-color:var(--tie)}.chip.empty{color:var(--muted);border-style:dashed}
+.room-code{font-size:1.6rem;font-weight:800;letter-spacing:.3em}
+.wait-wrap{display:flex;gap:14px;flex:1;min-height:0;align-items:center}
+.wait-wrap>*{flex:1;min-width:0}
+.role-btns{display:flex;gap:14px}.role-btns button{flex:1;padding:26px 10px;font-size:1.1rem}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+.grid.small{flex:none;height:min(38vh,190px)}
+.weapon{position:relative;background:var(--card);border-radius:12px;padding:5px;border:2px solid var(--line);text-align:center;display:flex;flex-direction:column;min-height:0;transition:transform .15s}
+.wimg{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.wimg b{font-size:clamp(24px,9vh,60px);font-weight:400}
+.wimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a1a40}
+.wname{font-size:.7rem;color:var(--muted);margin-top:2px}
+.weapon.selectable{border-color:var(--accent);cursor:pointer;animation:gl 1.2s infinite}
+.weapon.selectable:active{transform:scale(.93)}
+.weapon.sel{border-color:var(--tie);box-shadow:0 0 14px var(--tie)}
+@keyframes gl{50%{box-shadow:0 0 16px var(--accent)}}
+.weapon.global{filter:grayscale(1) brightness(.55)}
+.weapon.taken{opacity:.5}
+.weapon.ban-x::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(30px,14vh,80px);color:var(--ban);font-weight:900;text-shadow:0 0 12px #000}
+.weapon.pick-ok{border-color:var(--pick)}
+.badge{position:absolute;top:4px;right:4px;z-index:2;font-size:.6rem;font-weight:800;padding:2px 6px;border-radius:6px;color:#fff}
+.badge.ban{background:var(--ban)}.badge.pick{background:var(--pick);color:#032}.badge.gb{background:#6b7280}
+.badge.by-p1{box-shadow:0 0 0 2px var(--p1) inset}.badge.by-p2{box-shadow:0 0 0 2px var(--p2) inset}
+.bp-wrap{display:flex;gap:8px;flex:1;min-height:0}
+.bp-wrap .grid{flex:1}
+.log{width:26%;max-width:210px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:.72rem;overflow-y:auto}
+.log div{padding:2px 0;color:var(--muted)}
+.log b.p1{color:var(--p1)}.log b.p2{color:var(--p2)}.log .ban{color:var(--ban)}.log .pick{color:var(--pick)}
+#panel-vote,#panel-arrange,#panel-done,#panel-banpick{flex:1;min-height:0;flex-direction:column}
+#panel-vote:not(.hidden),#panel-arrange:not(.hidden),#panel-done:not(.hidden),#panel-banpick:not(.hidden){display:flex}
+.vote-row{display:flex;gap:14px;flex:1;margin:6px 0}
+.vote-btn{flex:1;font-size:1.3rem}
+.vote-btn.chosen{outline:3px solid var(--win);box-shadow:0 0 20px var(--win)}
+.slots{display:flex;gap:10px;align-items:stretch;flex:1;min-height:0}
+.slot{flex:1;background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:6px;text-align:center;display:flex;flex-direction:column;min-height:0}
+.slot .stick{font-size:.8rem;font-weight:800}.slot .sname{font-size:.75rem;color:var(--muted)}
+.swap-arrow{align-self:center;font-size:1.6rem;color:var(--muted)}
+.final-row{display:flex;gap:10px;flex:1;min-height:0}
+.final-card{flex:1;background:var(--card);border-radius:12px;padding:8px;text-align:center}
+.final-card h3{margin:0 0 6px;font-size:.9rem}
+.final-card .fw{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0}
+.final-card .fw .wimg{flex:none;width:min(11vh,56px);height:min(11vh,56px)}
+.final-card .fw span{font-size:.8rem;color:var(--muted)}
+.board{display:flex;gap:8px;flex:none}
+.bside{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 8px;min-width:0}
+.bside.p1{border-color:var(--p1)}.bside.p2{border-color:var(--p2)}.bside.gbox{flex:none;width:72px}
+.bside h4{margin:0 0 3px;font-size:.7rem}
+.brow{display:flex;gap:4px;align-items:center}
+.brow i{font-style:normal;font-size:.62rem;font-weight:800;padding:1px 5px;border-radius:5px;color:#021}
+.th{width:min(8.5vh,38px);height:min(8.5vh,38px);border-radius:8px;border:2px solid;overflow:hidden;position:relative;background:#0a1a40;display:inline-block}
+.th .wimg{position:absolute;inset:0}.th .wimg b{font-size:1.2rem}
+.th.ban{border-color:var(--ban)}.th.pick{border-color:var(--pick)}.th.empty{border:2px dashed var(--line);opacity:.5}
+.th.ban::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--ban);font-weight:900;font-size:1.3rem;background:rgba(0,0,0,.45)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+#fx .flash{position:absolute;inset:0;animation:fl .6s ease-out forwards}
+@keyframes fl{0%{opacity:.9}100%{opacity:0}}
+.pt{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;animation:pt .9s ease-out forwards}
+@keyframes pt{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+#banner{position:fixed;left:0;right:0;top:34%;text-align:center;font-size:clamp(28px,13vh,70px);font-weight:900;pointer-events:none;z-index:60;opacity:0;text-shadow:0 0 24px currentColor,0 3px 8px #000}
+#banner.show{animation:bn 1.2s ease-out}
+@keyframes bn{0%{opacity:0;transform:scale(2.4)}18%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.95)}}
+.shake{animation:sh .4s}
+@keyframes sh{20%{transform:translate(-8px,3px)}40%{transform:translate(7px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+@keyframes pl{50%{opacity:.4}}
+body.myturn::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 60px 6px rgba(56,160,255,.55);animation:pl 1.4s infinite;z-index:40}
+#btnMute{position:fixed;top:max(6px,env(safe-area-inset-top));right:max(110px,env(safe-area-inset-right));z-index:70;padding:4px 10px;font-size:1rem;background:rgba(44,90,168,.5)}
+#rotate{display:none;position:fixed;inset:0;z-index:100;background:#040b22;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:700}
+#rotate .ph{font-size:4rem;animation:rt 1.6s infinite}
+@keyframes rt{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="fx"></div><div id="banner"></div>
+<button id="btnMute" class="secondary">🔊</button>
+<div id="rotate"><div class="ph">📱</div><div>화면을 가로로 돌려주세요</div></div>
+
+<section class="screen active" id="screen-lobby">
+  <div class="split">
+    <div class="hero"><h1>⚔️ 무기 밴픽 대전</h1><p class="hint">2인: 호스트+게스트 · 3인: 플레이어 2 + 사회자 1<br>2밴 2픽 → 순서 변경 (전투 없음)</p></div>
+    <div class="stack">
+      <button id="btnCreate2" style="width:100%">방 만들기 (2인 모드)</button>
+      <button id="btnCreate3" style="width:100%" class="secondary">방 만들기 (3인 모드 · 사회자)</button>
+      <div class="card" style="display:flex;gap:8px">
+        <input id="inputRoomCode" placeholder="방 코드" maxlength="5" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:.3em;font-weight:800">
+        <button id="btnJoin" style="white-space:nowrap">입장</button>
+      </div>
+      <p class="hint" id="lobbyError" style="color:var(--lose);min-height:1.2em"></p>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="screen-role">
+  <div class="split" style="flex-direction:column;justify-content:center">
+    <h1>역할을 선택하세요</h1>
+    <div class="role-btns" style="width:100%;max-width:560px">
+      <button id="rolePlayer">🎮 플레이어</button>
+      <button id="roleMod" class="secondary">🎤 사회자</button>
+    </div>
+    <p class="hint" id="roleInfo"></p>
+    <button class="secondary" id="roleCancel">뒤로</button>
+  </div>
+</section>
+
+<section class="screen" id="screen-waiting">
+  <div class="topbar">
+    <div class="info">코드 <b id="waitCode" class="room-code" style="font-size:1.2rem"></b></div>
+    <button class="secondary" id="btnLeaveWaiting">나가기</button>
+  </div>
+  <div class="wait-wrap">
+    <div class="stack" style="text-align:center">
+      <h2>대기실</h2>
+      <div class="players" id="playerChips"></div>
+      <p class="hint" id="waitHint"></p>
+      <button class="secondary" id="btnCopyCode2" style="width:100%">코드 복사</button>
+    </div>
+    <div id="modPanel" class="mod-panel hidden">
+      <div class="card">
+        <h2>🎤 사회자 설정</h2>
+        <p class="hint">선픽 플레이어</p>
+        <select id="modFirstPick"><option value="">— 선택 —</option><option value="host">P1 (호스트)</option><option value="guest">P2 (게스트)</option></select>
+        <p class="hint">글로벌 밴 1개 (선택 불가 처리)</p>
+        <div class="grid small" id="modBanGrid"></div>
+        <button id="btnModStart" style="width:100%;margin-top:8px" disabled>밴픽 시작</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="screen-game">
+  <div class="topbar">
+    <div class="info">코드 <b id="gameCode"></b> · <span id="gameRole"></span></div>
+    <button class="secondary" id="btnLeaveGame">나가기</button>
+  </div>
+  <div class="hud">
+    <div class="status" id="phaseStatus"></div>
+    <div class="timer hidden" id="timerWrap"><span id="timerText">30</span></div>
+  </div>
+  <div class="timer-bar hidden" id="timerBarWrap"><div id="timerBar" style="width:100%"></div></div>
+
+  <div id="panel-vote" class="hidden">
+    <div class="vote-row">
+      <button class="vote-btn" data-vote="first">🔥 선픽</button>
+      <button class="vote-btn secondary" data-vote="last">🛡️ 후픽</button>
+    </div>
+    <p class="hint" id="voteState" style="text-align:center"></p>
+    <p class="hint" style="text-align:center">양측 선택이 충돌하거나 10초 초과 시 50% 확률로 랜덤 지정</p>
+  </div>
+
+  <div id="panel-banpick" class="hidden">
+    <div class="bp-wrap"><div class="grid" id="weaponGrid"></div><div class="log" id="bpLog"></div></div>
+  </div>
+
+  <div id="panel-arrange" class="hidden">
+    <p class="hint" style="text-align:center">최종 픽 2개의 출전 순서를 교체할 수 있습니다 (10초)</p>
+    <div class="slots" id="arrangeSlots"></div>
+    <div style="display:flex;gap:8px">
+      <button id="btnSwap" style="flex:1">⇅ 순서 교체</button>
+      <button id="btnArrangeDone" class="secondary" style="flex:1">확정</button>
+    </div>
+    <p class="hint" id="arrangeState" style="text-align:center"></p>
+  </div>
+
+  <div id="panel-done" class="hidden"><div id="doneBoard" style="display:flex;flex-direction:column;flex:1;min-height:0;gap:8px"></div></div>
+
+  <div class="board hidden" id="board"></div>
+</section>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+/* ============================================================
+   1) Firebase 설정
+   ⚠️ 아래 값을 실제 Firebase 프로젝트 설정으로 바꿔주세요!
+   ============================================================ */
+const firebaseConfig = {
+    apiKey: "YOUR_FIREBASE_API_KEY",
+    authDomain: "YOUR_FIREBASE_AUTH_DOMAIN",
+    databaseURL: "YOUR_FIREBASE_DATABASE_URL",
+    projectId: "YOUR_FIREBASE_PROJECT_ID",
+    storageBucket: "YOUR_FIREBASE_STORAGE_BUCKET",
+    messagingSenderId: "YOUR_FIREBASE_MESSAGING_SENDER_ID",
+    appId: "YOUR_FIREBASE_APP_ID",
+    measurementId: "G-L3ZSTPRDHN"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+let srvOff = 0;
+db.ref('.info/serverTimeOffset').on('value', sn => { srvOff = sn.val() || 0; });
+function sNow() { return Date.now() + srvOff; }
+/* RTDB는 빈 배열/null을 저장하지 않아서 bans/picks/orderVotes가 undefined가 됨 → 트랜잭션 TypeError의 원인 */
+function norm(r) {
+  r.bans = r.bans || {}; r.bans.host = r.bans.host || []; r.bans.guest = r.bans.guest || [];
+  r.picks = r.picks || {}; r.picks.host = r.picks.host || []; r.picks.guest = r.picks.guest || [];
+  r.orderVotes = r.orderVotes || {}; r.history = r.history || [];
+  return r;
+}
+const _ref = db.ref.bind(db);
+db.ref = p => {
+  const r = _ref(p), t = r.transaction.bind(r);
+  r.transaction = fn => t(room => {
+    if (room === null) return null;
+    norm(room);
+    return fn(room) === undefined ? undefined : room;
+  });
+  return r;
+};
+
+/* ============================================================
+   2) 무기 에셋 (이미지 파일은 HTML과 같은 폴더에 두세요)
+   ============================================================ */
+const WEAPONS = [
+  { id: 'sword',       name: '검',           img: 'assets/sword.jpg' },
+  { id: 'hammer',      name: '망치',         img: 'assets/hammer.jpg' },
+  { id: 'gun',         name: '총',           img: 'assets/gun.jpg' },
+  { id: 'plasma',      name: '플라즈마건',   img: 'assets/plasma-guns.jpg' },
+  { id: 'flail',       name: '플레일',       img: 'assets/flail.jpg' },
+  { id: 'grapple',     name: '그래플',       img: 'assets/grapple.jpg' },
+  { id: 'scepter',     name: '셉터',         img: 'assets/scepter.jpg' },
+  { id: 'soap',        name: '비누',         img: 'assets/soap.jpg' },
+];
+const weaponById = id => WEAPONS.find(w => w.id === id);
+
+/* 이미지 프리로드 */
+WEAPONS.forEach(w => { const i = new Image(); i.src = w.img; });
+
+/* ============================================================
+   3) 상수 / 상태
+   ============================================================ */
+const BANPICK_MS  = 30000;  // 밴/픽 제한시간 (초과 시 랜덤)
+const ARRANGE_MS  = 10000;  // 순서 변경 시간 (초과 시 기존 유지)
+const VOTE_MS     = 10000;  // 선픽/후픽 투표 시간
+
+/* 밴픽 순서: 선픽밴 → 후픽밴 → 선픽밴 → 후픽밴 → 선픽픽 → 후픽픽 → 선픽픽 → 후픽픽 */
+const PHASES = [
+  { role: 'first', action: 'ban'  },
+  { role: 'last',  action: 'ban'  },
+  { role: 'first', action: 'ban'  },
+  { role: 'last',  action: 'ban'  },
+  { role: 'first', action: 'pick' },
+  { role: 'last',  action: 'pick' },
+  { role: 'first', action: 'pick' },
+  { role: 'last',  action: 'pick' },
+];
+const ROLE_NAME = { host: 'P1(호스트)', guest: 'P2(게스트)' };
+const ACTION_NAME = { ban: '밴', pick: '픽' };
+
+let myRole = null;          // 'host' | 'guest' | 'moderator'
+let myPlayerId = null;
+let currentRoomId = null;
+let roomRef = null;
+let currentRoom = null;
+let timerDeadline = null;
+let timerTotal = 1;
+let tickInterval = null;
+
+/* ---------- 유틸 ---------- */
+function getPlayerId() {
+  let id = sessionStorage.getItem('bpPlayerId');
+  if (!id) {
+    id = 'p_' + Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem('bpPlayerId', id);
+  }
+  return id;
+}
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+}
+function setLobbyError(msg) { document.getElementById('lobbyError').textContent = msg || ''; }
+function el(id) { return document.getElementById(id); }
+function otherRole(r) { return r === 'host' ? 'guest' : 'host'; }
+function freshGameState() {
+  return {
+    status: 'waiting',
+    firstPickRole: null, globalBan: null,
+    orderVotes: { host: null, guest: null }, orderVoteDeadline: null,
+    turn: 0, turnDeadline: null,
+    bans: { host: [], guest: [] },
+    picks: { host: [], guest: [] },
+    arrangeDeadline: null,
+    hostSwapped: false, guestSwapped: false,
+    hostDone: false, guestDone: false,
+    history: []
+  };
+}
+
+/* ============================================================
+   4) 방 생성 / 입장
+   ============================================================ */
+async function createRoom(mode, asRole) {
+  myPlayerId = getPlayerId();
+  let roomId = null;
+  for (let i = 0; i < 5; i++) {
+    const c = generateRoomCode();
+    const snap = await db.ref(`rooms/${c}`).get();
+    if (!snap.exists()) { roomId = c; break; }
+  }
+  if (!roomId) { setLobbyError('방 생성 실패. 다시 시도하세요.'); return; }
+
+  await db.ref(`rooms/${roomId}`).set(Object.assign({
+    creatorId: myPlayerId, hostId: asRole === 'moderator' ? null : myPlayerId, guestId: null, moderatorId: asRole === 'moderator' ? myPlayerId : null,
+    mode: mode, createdAt: sNow()
+  }, freshGameState()));
+  enterRoom(roomId, asRole === 'moderator' ? 'moderator' : 'host');
+}
+
+async function joinRoom(code, want) {
+  code = (code || '').trim().toUpperCase();
+  if (!code) return;
+  myPlayerId = getPlayerId();
+  setLobbyError('');
+  const snap = await db.ref(`rooms/${code}`).get();
+  if (!snap.exists()) { setLobbyError('존재하지 않는 방입니다'); return; }
+  const room = snap.val();
+  for (const [k, r] of [['hostId', 'host'], ['guestId', 'guest'], ['moderatorId', 'moderator']])
+    if (room[k] === myPlayerId) { enterRoom(code, r); return; }
+  if (room.mode === '3p' && !want) { openRolePick('join', room, code); return; }
+  let seat = null;
+  if (want === 'moderator') { if (room.mode === '3p' && !room.moderatorId) seat = 'moderator'; }
+  else seat = !room.hostId ? 'host' : (!room.guestId ? 'guest' : null);
+  if (!seat) { showScreen('lobby'); setLobbyError(want === 'moderator' ? '사회자 자리가 찼습니다' : '방이 가득 찼습니다'); return; }
+  const upd = { [seat + 'Id']: myPlayerId };
+  if (room.mode === '2p' && seat === 'guest') {
+    upd.status = 'orderVote';
+    upd.orderVoteDeadline = sNow() + VOTE_MS;
+    upd.orderVotes = { host: null, guest: null };
+  }
+  await db.ref(`rooms/${code}`).update(upd);
+  enterRoom(code, seat);
+}
+
+function enterRoom(roomId, role) {
+  currentRoomId = roomId;
+  myRole = role;
+  setLobbyError('');
+  if (roomRef) roomRef.off();
+  roomRef = db.ref(`rooms/${roomId}`);
+  roomRef.on('value', snap => {
+    const room = snap.val();
+    if (!room) { leaveToLobby(); return; }
+    currentRoom = room;
+    updateUI(room);
+  });
+  if (!tickInterval) tickInterval = setInterval(tick, 500);
+}
+
+async function leaveRoom() {
+  if (currentRoomId && currentRoom) {
+    const r = currentRoom;
+    if ((r.creatorId || r.hostId) === myPlayerId) {
+      await db.ref(`rooms/${currentRoomId}`).remove();
+    } else if (myRole === 'moderator') {
+      await db.ref(`rooms/${currentRoomId}`).update({ moderatorId: null });
+    } else if (myRole) {
+      await db.ref(`rooms/${currentRoomId}`).update(Object.assign({ [myRole + 'Id']: null }, freshGameState()));
+    }
+  }
+  leaveToLobby();
+}
+function leaveToLobby() {
+  if (roomRef) { roomRef.off(); roomRef = null; }
+  currentRoomId = null; currentRoom = null; myRole = null; prevRoom = null;
+  document.body.classList.remove('myturn');
+  showScreen('lobby');
+}
+
+/* ============================================================
+   5) UI 갱신
+   ============================================================ */
+function roleInRoom(room, pid) {
+  if (room.hostId === pid) return 'host';
+  if (room.guestId === pid) return 'guest';
+  if (room.moderatorId === pid) return 'moderator';
+  return null;
+}
+
+function updateUI(room) { updateUIcore(room); renderBoard(room); fxDiff(room); }
+function updateUIcore(room) {
+  /* --- 대기 --- */
+  if (room.status === 'waiting') {
+    el('waitCode').textContent = currentRoomId;
+    renderPlayerChips(room);
+    const isMod = myRole === 'moderator';
+    el('modPanel').classList.toggle('hidden', !(isMod && room.mode === '3p'));
+    if (isMod && room.mode === '3p') {
+      renderModBanGrid(room);
+      el('btnModStart').disabled = !(room.modFirstPick && room.modGlobalBan && room.hostId && room.guestId);
+      if (room.modFirstPick) el('modFirstPick').value = room.modFirstPick;
+    }
+    if (room.mode === '3p') {
+      el('waitHint').textContent = isMod
+        ? '선픽 플레이어와 글로벌 밴을 지정한 뒤 시작하세요.'
+        : '사회자가 밴픽을 시작할 때까지 대기하세요…';
+    } else {
+      el('waitHint').textContent = '상대방이 입장하면 자동으로 시작됩니다…';
+    }
+    showScreen('waiting');
+    setTimer(null);
+    return;
+  }
+
+  /* --- 게임 화면 공통 --- */
+  showScreen('game');
+  el('gameCode').textContent = currentRoomId;
+  el('gameRole').textContent = myRole === 'moderator' ? '사회자' : (myRole === 'host' ? 'P1' : 'P2');
+
+  el('panel-vote').classList.add('hidden');
+  el('panel-banpick').classList.add('hidden');
+  el('panel-arrange').classList.add('hidden');
+  el('panel-done').classList.add('hidden');
+
+  /* --- 선픽/후픽 투표 (2인) --- */
+  if (room.status === 'orderVote') {
+    el('panel-vote').classList.remove('hidden');
+    setTimer(room.orderVoteDeadline, VOTE_MS);
+    const myVote = room.orderVotes?.[myRole];
+    document.querySelectorAll('.vote-btn').forEach(b =>
+      b.classList.toggle('chosen', b.dataset.vote === myVote));
+    const oppRole = otherRole(myRole);
+    const oppVote = room.orderVotes?.[oppRole];
+    el('voteState').textContent =
+      `내 선택: ${myVote ? (myVote === 'first' ? '선픽 🔥' : '후픽 🛡️') : '대기 중…'} · ` +
+      `상대: ${oppVote ? '선택 완료' : '대기 중…'}`;
+    el('phaseStatus').innerHTML = '🔥 선픽 / 🛡️ 후픽 결정 중<span class="sub">10초 안에 선택하세요</span>';
+    return;
+  }
+
+  /* --- 밴픽 --- */
+  if (room.status === 'banpick') {
+    el('panel-banpick').classList.remove('hidden');
+    setTimer(room.turnDeadline, BANPICK_MS);
+    const actor = turnActor(room);
+    const ph = PHASES[room.turn];
+    const ordName = ph.role === 'first' ? '🔥 선픽' : '🛡️ 후픽';
+    const isMine = actor === myRole;
+    const banCount = (room.bans?.host?.length || 0) + (room.bans?.guest?.length || 0);
+    const pickCount = (room.picks?.host?.length || 0) + (room.picks?.guest?.length || 0);
+    el('phaseStatus').innerHTML =
+      `${ordName} · ${ROLE_NAME[actor]} ${ACTION_NAME[ph.action]} (${room.turn + 1}/8)` +
+      `<span class="sub">밴 ${banCount}/4 · 픽 ${pickCount}/4 · ${myRole === 'moderator' ? '관전 중' : (isMine ? '당신의 차례입니다!' : '상대 선택 대기…')}</span>` +
+      (room.globalBan ? `<span class="sub">🚫 글로벌 밴: ${weaponById(room.globalBan).name}</span>` : '');
+    renderWeaponGrid(room, isMine && ph.action);
+    renderLog(room);
+    return;
+  }
+
+  /* --- 순서 변경 --- */
+  if (room.status === 'arrange') {
+    el('panel-arrange').classList.remove('hidden');
+    setTimer(room.arrangeDeadline, ARRANGE_MS);
+    renderArrange(room);
+    el('phaseStatus').innerHTML = '🔀 무기 순서 변경<span class="sub">10초 안에 교체 가능 · 미변경 시 기본 순서 유지</span>';
+    return;
+  }
+
+  /* --- 완료 --- */
+  if (room.status === 'done') {
+    setTimer(null);
+    renderDone(room);
+    el('phaseStatus').innerHTML = '✅ 밴픽 완료!<span class="sub">최종 무기 구성</span>';
+    return;
+  }
+}
+
+function renderPlayerChips(room) {
+  const me = pid => pid === myPlayerId ? ' (나)' : '';
+  const chips = [
+    { cls: 'p1', txt: 'P1 호스트' + (room.hostId ? me(room.hostId) : ''), empty: !room.hostId },
+    { cls: 'p2', txt: 'P2 게스트' + (room.guestId ? me(room.guestId) : ''), empty: !room.guestId },
+  ];
+  if (room.mode === '3p') chips.push({ cls: 'mod', txt: '🎤 사회자' + (room.moderatorId ? me(room.moderatorId) : ''), empty: !room.moderatorId });
+  el('playerChips').innerHTML = chips.map(c =>
+    `<span class="chip ${c.cls} ${c.empty ? 'empty' : ''}">${c.txt}</span>`).join('');
+}
+
+/* ---------- 타이머 표시 ---------- */
+function setTimer(deadline, total) {
+  timerDeadline = deadline;
+  timerTotal = total || 1;
+  el('timerWrap').classList.toggle('hidden', !deadline);
+  el('timerBarWrap').classList.toggle('hidden', !deadline);
+  if (deadline) updateTimerDisplay();
+}
+function updateTimerDisplay() {
+  if (!timerDeadline) return;
+  const remain = Math.max(0, timerDeadline - sNow());
+  const sec = Math.ceil(remain / 1000);
+  if (el('timerText').textContent != sec && remain <= 5000 && remain > 0) sfx('tick');
+  el('timerText').textContent = sec;
+  const ratio = Math.max(0, Math.min(1, remain / timerTotal));
+  el('timerBar').style.width = (ratio * 100) + '%';
+  const urgent = remain <= 5000;
+  el('timerWrap').classList.toggle('urgent', urgent);
+  el('timerBarWrap').classList.toggle('urgent', urgent);
+}
+setInterval(updateTimerDisplay, 200);
+
+/* ---------- 무기 그리드 ---------- */
+function weaponState(room, w) {
+  if (room.globalBan === w.id) return { state: 'global' };
+  if (room.bans?.host?.includes(w.id)) return { state: 'banned', by: 'host' };
+  if (room.bans?.guest?.includes(w.id)) return { state: 'banned', by: 'guest' };
+  if (room.picks?.host?.includes(w.id)) return { state: 'picked', by: 'host' };
+  if (room.picks?.guest?.includes(w.id)) return { state: 'picked', by: 'guest' };
+  return { state: 'free' };
+}
+
+function renderWeaponGrid(room, myAction) {
+  const grid = el('weaponGrid');
+  grid.innerHTML = '';
+  WEAPONS.forEach(w => {
+    const st = weaponState(room, w);
+    const div = document.createElement('div');
+    div.className = 'weapon';
+    let badge = '';
+    if (st.state === 'global') {
+      div.classList.add('global');
+      badge = '<span class="badge gb">G밴</span>';
+    } else if (st.state === 'banned') {
+      div.classList.add('taken', 'ban-x');
+      badge = `<span class="badge ban ${st.by === 'host' ? 'by-p1' : 'by-p2'}">밴</span>`;
+    } else if (st.state === 'picked') {
+      div.classList.add('taken', 'pick-ok');
+      badge = `<span class="badge pick ${st.by === 'host' ? 'by-p1' : 'by-p2'}">픽</span>`;
+    }
+    const clickable = myAction && st.state === 'free';
+    if (clickable) {
+      div.classList.add('selectable');
+      div.addEventListener('click', () => { sfx('click'); actBanPick(w.id); });
+    }
+    div.innerHTML = `${badge}${wimg(w)}<div class="wname">${w.name}</div>`;
+    grid.appendChild(div);
+  });
+}
+
+function renderModBanGrid(room) {
+  const grid = el('modBanGrid');
+  grid.innerHTML = '';
+  WEAPONS.forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'weapon' + (room.modGlobalBan === w.id ? ' sel' : '');
+    div.innerHTML = `${wimg(w)}<div class="wname">${w.name}</div>`;
+    div.addEventListener('click', () => {
+      sfx('click');
+      db.ref(`rooms/${currentRoomId}`).update({ modGlobalBan: w.id });
+    });
+    grid.appendChild(div);
+  });
+}
+
+function renderLog(room) {
+  const log = el('bpLog');
+  if (!room.history?.length) { log.innerHTML = '<div>아직 진행된 밴/픽이 없습니다.</div>'; return; }
+  log.innerHTML = room.history.map(h => {
+    const cls = h.action === 'ban' ? 'ban' : 'pick';
+    const w = weaponById(h.weapon);
+    return `<div>${h.step}. <b class="${h.role === 'host' ? 'p1' : 'p2'}">${ROLE_NAME[h.role]}</b> ` +
+           `<span class="${cls}">${ACTION_NAME[h.action]}</span> → ${w ? w.name : h.weapon}` +
+           (h.auto ? ' ⏰(자동)' : '') + `</div>`;
+  }).reverse().join('');
+}
+
+/* ---------- 순서 변경 ---------- */
+function myPicks(room) { return room.picks?.[myRole] || []; }
+function isSwapped(room, role) { return role === 'host' ? !!room.hostSwapped : !!room.guestSwapped; }
+
+function renderArrange(room) {
+  const picks = myPicks(room);
+  const swapped = isSwapped(room, myRole);
+  const order = swapped ? [picks[1], picks[0]] : picks;
+  const w = i => weaponById(order[i]);
+  el('arrangeSlots').innerHTML = `
+    <div class="slot">
+      <div class="stick">스틱맨 1</div>
+      ${w(0) ? `${wimg(w(0))}<div class="sname">${w(0).name}</div>` : '<div class="sname">—</div>'}
+    </div>
+    <div class="swap-arrow">⇄</div>
+    <div class="slot">
+      <div class="stick">스틱맨 2</div>
+      ${w(1) ? `${wimg(w(1))}<div class="sname">${w(1).name}</div>` : '<div class="sname">—</div>'}
+    </div>`;
+  const done = myRole === 'host' ? room.hostDone : room.guestDone;
+  el('btnSwap').disabled = done || myRole === 'moderator';
+  el('btnArrangeDone').disabled = done || myRole === 'moderator';
+  const oppDone = myRole === 'host' ? room.guestDone : room.hostDone;
+  el('arrangeState').textContent = myRole === 'moderator'
+    ? '플레이어들의 순서 변경을 관전 중…'
+    : (done ? (oppDone ? '양측 확정!' : '확정 완료 · 상대 대기…') : '교체 후 확정을 누르세요 (10초 초과 시 기본 순서)');
+}
+
+/* ---------- 최종 결과 ---------- */
+function renderDone(room) {
+  el('panel-done').classList.remove('hidden');
+  const card = role => {
+    const picks = room.picks?.[role] || [];
+    const order = isSwapped(room, role) ? [picks[1], picks[0]] : picks;
+    const w = i => weaponById(order[i]);
+    return `<div class="final-card" style="border:2px solid ${role === 'host' ? 'var(--p1)' : 'var(--p2)'}">
+      <h3>${ROLE_NAME[role]}</h3>
+      <div class="fw"><span>스틱맨1</span>${w(0) ? `${wimg(w(0))}` : ''}</div>
+      <div class="fw"><span>스틱맨2</span>${w(1) ? `${wimg(w(1))}` : ''}</div>
+    </div>`;
+  };
+  const bansTxt = ['host', 'guest'].map(r =>
+    `${ROLE_NAME[r]} 밴: ${(room.bans?.[r] || []).map(id => weaponById(id)?.name || id).join(', ') || '없음'}`
+  ).join('<br>');
+  el('doneBoard').innerHTML = `
+    <div class="final-row">${card('host')}${card('guest')}</div>
+    <div class="card" style="font-size:0.85rem; color:var(--muted)">
+      ${bansTxt}
+      ${room.globalBan ? `<br>🚫 글로벌 밴: ${weaponById(room.globalBan).name}` : ''}
+    </div>
+    <div style="display:flex;gap:8px"><button style="flex:1" onclick="rematch()">🔁 다시하기</button><button class="secondary" style="flex:1" onclick="leaveRoom()">나가기</button></div>`;
+}
+
+/* ============================================================
+   6) 게임 로직
+   ============================================================ */
+function turnActor(room) {
+  const ph = PHASES[room.turn];
+  return ph.role === 'first' ? room.firstPickRole : otherRole(room.firstPickRole);
+}
+
+function isValidChoice(room, weaponId, action) {
+  if (room.globalBan === weaponId) return false;
+  if (room.bans.host.includes(weaponId) || room.bans.guest.includes(weaponId)) return false;
+  if (action === 'pick' &&
+      (room.picks.host.includes(weaponId) || room.picks.guest.includes(weaponId))) return false;
+  return true;
+}
+
+function applyChoice(room, role, weaponId, action, auto) {
+  room[action === 'ban' ? 'bans' : 'picks'][role].push(weaponId);
+  room.history = room.history || [];
+  room.history.push({ step: room.turn + 1, role, action, weapon: weaponId, auto: !!auto });
+}
+
+function advanceTurn(room) {
+  room.turn += 1;
+  if (room.turn >= PHASES.length) {
+    room.status = 'arrange';
+    room.arrangeDeadline = sNow() + ARRANGE_MS;
+    room.hostSwapped = false; room.guestSwapped = false;
+    room.hostDone = false; room.guestDone = false;
+  } else {
+    room.turnDeadline = sNow() + BANPICK_MS;
+  }
+}
+
+/* --- 밴/픽 행동 (해당 플레이어) --- */
+async function actBanPick(weaponId) {
+  if (!currentRoom || currentRoom.status !== 'banpick' || myRole === 'moderator') return;
+  await db.ref(`rooms/${currentRoomId}`).transaction(room => {
+    if (!room || room.status !== 'banpick') return;
+    if (turnActor(room) !== myRole) return;
+    const ph = PHASES[room.turn];
+    if (!isValidChoice(room, weaponId, ph.action)) return;
+    applyChoice(room, myRole, weaponId, ph.action, false);
+    advanceTurn(room);
+    return room;
+  });
+}
+
+/* --- 선픽/후픽 투표 (2인) --- */
+async function voteOrder(choice) {
+  if (!currentRoom || currentRoom.status !== 'orderVote' || myRole === 'moderator') return;
+  await db.ref(`rooms/${currentRoomId}`).transaction(room => {
+    if (!room || room.status !== 'orderVote') return;
+    room.orderVotes[myRole] = choice;
+    const vh = room.orderVotes.host, vg = room.orderVotes.guest;
+    if (vh && vg) {
+      /* 양측 선택 완료 → 충돌 시 랜덤 */
+      room.firstPickRole = resolveFirstPick(vh, vg);
+      room.status = 'banpick';
+      room.turn = 0;
+      room.turnDeadline = sNow() + BANPICK_MS;
+    }
+    return room;
+  });
+}
+function resolveFirstPick(vh, vg) {
+  if (vh && vg && vh !== vg) return vh === 'first' ? 'host' : 'guest';
+  return Math.random() < 0.5 ? 'host' : 'guest';   /* 충돌 또는 미선택 시 50% 랜덤 */
+}
+
+/* --- 사회자 (3인) --- */
+async function modStart() {
+  if (myRole !== 'moderator' || !currentRoom) return;
+  const firstPick = el('modFirstPick').value;
+  const ban = currentRoom.modGlobalBan;
+  if (!firstPick || !ban) return;
+  await db.ref(`rooms/${currentRoomId}`).transaction(room => {
+    if (!room || room.status !== 'waiting' || room.mode !== '3p') return;
+    room.firstPickRole = firstPick;
+    room.globalBan = ban;
+    room.status = 'banpick';
+    room.turn = 0;
+    room.turnDeadline = sNow() + BANPICK_MS;
+    return room;
+  });
+}
+
+/* --- 순서 변경 --- */
+async function toggleSwap() {
+  if (!currentRoom || currentRoom.status !== 'arrange' || myRole === 'moderator') return;
+  await db.ref(`rooms/${currentRoomId}`).transaction(room => {
+    if (!room || room.status !== 'arrange') return;
+    const done = myRole === 'host' ? room.hostDone : room.guestDone;
+    if (done) return;
+    if (myRole === 'host') room.hostSwapped = !room.hostSwapped;
+    else room.guestSwapped = !room.guestSwapped;
+    return room;
+  });
+}
+async function arrangeDone() {
+  if (!currentRoom || currentRoom.status !== 'arrange' || myRole === 'moderator') return;
+  await db.ref(`rooms/${currentRoomId}`).transaction(room => {
+    if (!room || room.status !== 'arrange') return;
+    if (myRole === 'host') room.hostDone = true;
+    else room.guestDone = true;
+    if (room.hostDone && room.guestDone) room.status = 'done';
+    return room;
+  });
+}
+
+/* ============================================================
+   7) 타임아웃 감시 (모든 클라이언트가 감시, 트랜잭션으로 중복 방지)
+   ============================================================ */
+function tick() {
+  const r = currentRoom;
+  if (!r || !currentRoomId) return;
+  const now = sNow();
+
+  /* 선픽/후픽 투표 시간 초과 → 랜덤 */
+  if (r.status === 'orderVote' && r.orderVoteDeadline && now > r.orderVoteDeadline) {
+    db.ref(`rooms/${currentRoomId}`).transaction(room => {
+      if (!room || room.status !== 'orderVote' || now <= room.orderVoteDeadline) return;
+      room.firstPickRole = resolveFirstPick(room.orderVotes?.host, room.orderVotes?.guest);
+      room.status = 'banpick';
+      room.turn = 0;
+      room.turnDeadline = sNow() + BANPICK_MS;
+      return room;
+    });
+  }
+
+  /* 밴/픽 시간 초과 → 랜덤 무기 자동 선택 */
+  if (r.status === 'banpick' && r.turnDeadline && now > r.turnDeadline) {
+    db.ref(`rooms/${currentRoomId}`).transaction(room => {
+      if (!room || room.status !== 'banpick' || now <= room.turnDeadline) return;
+      const actor = turnActor(room);
+      const ph = PHASES[room.turn];
+      const pool = WEAPONS.map(w => w.id).filter(id => isValidChoice(room, id, ph.action));
+      if (pool.length) {
+        applyChoice(room, actor, pool[Math.floor(Math.random() * pool.length)], ph.action, true);
+      }
+      advanceTurn(room);
+      return room;
+    });
+  }
+
+  /* 순서 변경 시간 초과 → 기본 순서 유지 후 종료 */
+  if (r.status === 'arrange' && r.arrangeDeadline && now > r.arrangeDeadline) {
+    db.ref(`rooms/${currentRoomId}`).transaction(room => {
+      if (!room || room.status !== 'arrange' || now <= room.arrangeDeadline) return;
+      room.status = 'done';
+      return room;
+    });
+  }
+}
+
+/* ============================================================
+   8) 이벤트 바인딩
+   ============================================================ */
+el('btnCreate2').addEventListener('click', () => createRoom('2p'));
+el('btnCreate3').addEventListener('click', () => openRolePick('create'));
+el('btnJoin').addEventListener('click', () => joinRoom(el('inputRoomCode').value));
+el('inputRoomCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(e.target.value); });
+el('btnLeaveWaiting').addEventListener('click', leaveRoom);
+el('btnLeaveGame').addEventListener('click', leaveRoom);
+el('btnCopyCode2').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(currentRoomId || '');
+    const b = el('btnCopyCode2');
+    b.textContent = '복사됨!';
+    setTimeout(() => b.textContent = '코드 복사', 1500);
+  } catch {}
+});
+document.querySelectorAll('.vote-btn').forEach(b =>
+  b.addEventListener('click', () => voteOrder(b.dataset.vote)));
+el('modFirstPick').addEventListener('change', e => {
+  db.ref(`rooms/${currentRoomId}`).update({ modFirstPick: e.target.value });
+});
+el('btnModStart').addEventListener('click', modStart);
+el('btnSwap').addEventListener('click', toggleSwap);
+el('btnArrangeDone').addEventListener('click', arrangeDone);
+
+/* URL ?room=CODE 자동 채우기 */
+(function () {
+  const room = new URLSearchParams(location.search).get('room');
+  if (room) el('inputRoomCode').value = room.toUpperCase();
+})();
+
+/* ============================================================
+   9) 추가: 역할 선택 / 사운드 / 이펙트 / 밴픽 현황판
+   ============================================================ */
+const EMO = { sword:'🗡️', hammer:'🔨', gun:'🔫', plasma:'⚡', flail:'⛓️', grapple:'🪝', scepter:'🔱', soap:'🧼' };
+function wimg(w) { return `<span class="wimg"><b>${EMO[w.id] || '❔'}</b><img src="${w.img}" alt="" onerror="this.remove()"></span>`; }
+
+let roleCtx = null;
+function openRolePick(type, room, code) {
+  roleCtx = { type, code };
+  el('rolePlayer').disabled = !!(room && room.hostId && room.guestId);
+  el('roleMod').disabled = !!(room && room.moderatorId);
+  el('roleInfo').textContent = room ? `플레이어 ${(room.hostId ? 1 : 0) + (room.guestId ? 1 : 0)}/2 · 사회자 ${room.moderatorId ? 1 : 0}/1` : '3인 모드: 플레이어 2명 + 사회자 1명';
+  showScreen('role');
+}
+function pickRole(role) {
+  if (!roleCtx) return;
+  if (roleCtx.type === 'create') createRoom('3p', role);
+  else joinRoom(roleCtx.code, role);
+}
+el('rolePlayer').addEventListener('click', () => pickRole('player'));
+el('roleMod').addEventListener('click', () => pickRole('moderator'));
+el('roleCancel').addEventListener('click', () => showScreen('lobby'));
+
+async function rematch() {
+  if (!currentRoomId || !currentRoom) return;
+  const upd = freshGameState();
+  if (currentRoom.mode === '2p' && currentRoom.guestId) { upd.status = 'orderVote'; upd.orderVoteDeadline = sNow() + VOTE_MS; }
+  await db.ref(`rooms/${currentRoomId}`).update(upd);
+}
+
+/* ---------- 사운드 (WebAudio 합성, 파일 불필요) ---------- */
+let ac = null, muted = false;
+try { muted = localStorage.getItem('bpMute') === '1'; } catch (e) {}
+el('btnMute').textContent = muted ? '🔇' : '🔊';
+function audio() {
+  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
+  if (ac && ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(f, t0, d, type, v, f2) {
+  const t = ac.currentTime + t0, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v || .15, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + .02);
+}
+const SFX = {
+  tap:   () => tone(660, 0, .06, 'triangle', .08),
+  click: () => tone(440, 0, .08, 'square', .06, 880),
+  tick:  () => tone(1000, 0, .05, 'square', .05),
+  turn:  () => { tone(880, 0, .14, 'sine'); tone(1175, .12, .25, 'sine'); },
+  ban:   () => { tone(260, 0, .4, 'sawtooth', .18, 50); tone(100, 0, .3, 'square', .12, 40); },
+  pick:  () => { tone(520, 0, .12, 'triangle', .16); tone(780, .1, .3, 'triangle', .16); },
+  start: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * .09, .3, 'triangle', .14)),
+  done:  () => [523, 659, 784, 1047].forEach(f => tone(f, 0, .9, 'triangle', .1)),
+};
+function sfx(n) { if (muted || !audio()) return; try { SFX[n] && SFX[n](); } catch (e) {} }
+el('btnMute').addEventListener('click', () => {
+  muted = !muted; el('btnMute').textContent = muted ? '🔇' : '🔊';
+  try { localStorage.setItem('bpMute', muted ? '1' : '0'); } catch (e) {}
+});
+let fsTried = false;
+document.addEventListener('pointerdown', e => {
+  audio();
+  if (e.target.closest('button') && !e.target.closest('#btnMute')) sfx('tap');
+  if (!fsTried && matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen) {
+    fsTried = true;
+    document.documentElement.requestFullscreen()
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .catch(() => {});
+  }
+});
+
+/* ---------- 화면 이펙트 ---------- */
+const COL = { ban: '#fb7185', pick: '#4ade80', gold: '#fbbf24' };
+function flash(c) { const f = document.createElement('div'); f.className = 'flash'; f.style.background = `radial-gradient(circle,transparent 30%,${c} 150%)`; el('fx').appendChild(f); setTimeout(() => f.remove(), 650); }
+function burst(c) {
+  for (let i = 0; i < 24; i++) {
+    const p = document.createElement('div'), a = Math.random() * 6.28, d = 80 + Math.random() * 200;
+    p.className = 'pt'; p.style.background = c;
+    p.style.setProperty('--dx', Math.cos(a) * d + 'px'); p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    el('fx').appendChild(p); setTimeout(() => p.remove(), 950);
+  }
+}
+function banner(t, c) { const b = el('banner'); b.textContent = t; b.style.color = c; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+function shake() { const a = el('app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
+
+let prevRoom = null;
+function fxDiff(room) {
+  const p = prevRoom; prevRoom = JSON.parse(JSON.stringify(room));
+  const banpick = room.status === 'banpick';
+  const mine = banpick && myRole !== 'moderator' && turnActor(room) === myRole;
+  document.body.classList.toggle('myturn', mine);
+  if (!p) return;
+  if (room.status !== p.status) {
+    if (banpick && p.status !== 'banpick') { sfx('start'); flash(COL.gold); banner(`${ROLE_NAME[room.firstPickRole]} 선픽!`, COL.gold); }
+    else if (room.status === 'arrange') { sfx('start'); banner('🔀 순서 변경', COL.gold); }
+    else if (room.status === 'done') { sfx('done'); flash(COL.gold); burst(COL.gold); banner('✅ 밴픽 완료', COL.gold); }
+  }
+  const hl = (room.history || []).length, pl = (p.history || []).length;
+  if (hl > pl) {
+    const h = room.history[hl - 1], w = weaponById(h.weapon), isBan = h.action === 'ban';
+    sfx(h.action); flash(COL[h.action]); burst(COL[h.action]); if (isBan) shake();
+    banner(`${isBan ? 'BAN' : 'PICK'} · ${w ? w.name : ''}`, COL[h.action]);
+  } else if (mine && (p.status !== 'banpick' || room.turn !== p.turn)) sfx('turn');
+}
+
+/* ---------- 밴/픽 현황판 (하단) ---------- */
+function thumbs(ids, cls, n) {
+  let h = '';
+  for (let i = 0; i < n; i++) { const w = ids[i] && weaponById(ids[i]); h += w ? `<span class="th ${cls}">${wimg(w)}</span>` : '<span class="th empty"></span>'; }
+  return h;
+}
+function renderBoard(room) {
+  const b = el('board'), show = room.status === 'banpick' || room.status === 'arrange';
+  b.classList.toggle('hidden', !show);
+  if (!show) return;
+  const side = r => `<div class="bside ${r === 'host' ? 'p1' : 'p2'}"><h4>${ROLE_NAME[r]}${r === myRole ? ' (나)' : ''}</h4><div class="brow"><i style="background:var(--ban)">밴</i>${thumbs(room.bans?.[r] || [], 'ban', 2)}<i style="background:var(--pick)">픽</i>${thumbs(room.picks?.[r] || [], 'pick', 2)}</div></div>`;
+  const g = room.globalBan && weaponById(room.globalBan);
+  b.innerHTML = side('host') + (room.mode === '3p' ? `<div class="bside gbox"><h4>🚫 G밴</h4><div class="brow">${g ? `<span class="th ban">${wimg(g)}</span>` : '<span class="th empty"></span>'}</div></div>` : '') + side('guest');
+}
+
+showScreen('lobby');
+</script>
+</body>
+</html>
