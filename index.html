@@ -51,7 +51,7 @@ input,select{font-family:inherit;font-size:1rem;padding:11px;border-radius:12px;
 .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
 .grid.small{flex:none;height:min(38vh,190px)}
 .weapon{position:relative;background:var(--card);border-radius:12px;padding:5px;border:2px solid var(--line);text-align:center;display:flex;flex-direction:column;min-height:0;transition:transform .15s}
-.wimg{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.wimg{flex:1;min-height:12vh;position:relative;display:flex;align-items:center;justify-content:center}
 .wimg b{font-size:clamp(24px,9vh,60px);font-weight:400}
 .wimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a1a40}
 .wname{font-size:.7rem;color:var(--muted);margin-top:2px}
@@ -88,7 +88,7 @@ input,select{font-family:inherit;font-size:1rem;padding:11px;border-radius:12px;
 .final-card .fw span{font-size:.8rem;color:var(--muted)}
 .board{display:flex;gap:8px;flex:none}
 .bside{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 8px;min-width:0}
-.bside.p1{border-color:var(--p1)}.bside.p2{border-color:var(--p2)}.bside.gbox{flex:none;width:72px}
+.bside.p1{border-color:var(--p1)}.bside.p2{border-color:var(--p2)}.bside.gbox{flex:none;width:auto;max-width:36%}.gbox .brow{flex-wrap:wrap}
 .bside h4{margin:0 0 3px;font-size:.7rem}
 .brow{display:flex;gap:4px;align-items:center}
 .brow i{font-style:normal;font-size:.62rem;font-weight:800;padding:1px 5px;border-radius:5px;color:#021}
@@ -113,18 +113,25 @@ body.myturn::after{content:"";position:fixed;inset:0;pointer-events:none;box-sha
 #rotate .ph{font-size:4rem;animation:rt 1.6s infinite}
 @keyframes rt{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait){#rotate{display:flex}}
+.prev{flex:none;max-height:16vh;overflow-y:auto;font-size:.65rem;line-height:1.4;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 8px}.prev .p1{color:var(--p1)}.prev .p2{color:var(--p2)}.prev b{color:var(--text)}
+.th .wimg,.final-card .fw .wimg{min-height:0}
+.screen:not(#screen-game){overflow-y:auto}
+input.err{border-color:var(--lose);animation:sh .4s}
+#toast{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;background:#7f1d1d;border:1px solid var(--lose);color:#fff;padding:8px 14px;border-radius:10px;font-size:.8rem;z-index:200;display:none;-webkit-user-select:text;user-select:text}
+body.allowPortrait #rotate{display:none!important}
 </style>
 </head>
 <body>
 <div id="app">
 <div id="fx"></div><div id="banner"></div>
 <button id="btnMute" class="secondary">🔊</button>
-<div id="rotate"><div class="ph">📱</div><div>화면을 가로로 돌려주세요</div></div>
+<div id="rotate"><div class="ph">📱</div><div>화면을 가로로 돌려주세요</div><button class="secondary" id="rotateSkip">세로로 계속하기</button></div>
 
 <section class="screen active" id="screen-lobby">
   <div class="split">
     <div class="hero"><h1>⚔️ 무기 밴픽 대전</h1><p class="hint">2인: 호스트+게스트 · 3인: 플레이어 2 + 사회자 1<br>2밴 2픽 → 순서 변경 (전투 없음)</p></div>
     <div class="stack">
+      <input id="inputNick" placeholder="닉네임 입력 (예: OO → OO팀)" maxlength="8" autocomplete="off" style="text-align:center;font-weight:700">
       <button id="btnCreate2" style="width:100%">방 만들기 (2인 모드)</button>
       <button id="btnCreate3" style="width:100%" class="secondary">방 만들기 (3인 모드 · 사회자)</button>
       <div class="card" style="display:flex;gap:8px">
@@ -158,6 +165,7 @@ body.myturn::after{content:"";position:fixed;inset:0;pointer-events:none;box-sha
       <h2>대기실</h2>
       <div class="players" id="playerChips"></div>
       <p class="hint" id="waitHint"></p>
+      <div class="prev hidden" id="prevRoundsW"></div>
       <button class="secondary" id="btnCopyCode2" style="width:100%">코드 복사</button>
     </div>
     <div id="modPanel" class="mod-panel hidden">
@@ -165,7 +173,7 @@ body.myturn::after{content:"";position:fixed;inset:0;pointer-events:none;box-sha
         <h2>🎤 사회자 설정</h2>
         <p class="hint">선픽 플레이어</p>
         <select id="modFirstPick"><option value="">— 선택 —</option><option value="host">P1 (호스트)</option><option value="guest">P2 (게스트)</option></select>
-        <p class="hint">글로벌 밴 1개 (선택 불가 처리)</p>
+        <p class="hint">글로벌 밴 (여러 개 선택 가능, 최대 4개 · 0개도 가능)</p>
         <div class="grid small" id="modBanGrid"></div>
         <button id="btnModStart" style="width:100%;margin-top:8px" disabled>밴픽 시작</button>
       </div>
@@ -210,6 +218,7 @@ body.myturn::after{content:"";position:fixed;inset:0;pointer-events:none;box-sha
   <div id="panel-done" class="hidden"><div id="doneBoard" style="display:flex;flex-direction:column;flex:1;min-height:0;gap:8px"></div></div>
 
   <div class="board hidden" id="board"></div>
+  <div class="prev hidden" id="prevRounds"></div>
 </section>
 </div>
 
@@ -231,10 +240,31 @@ const firebaseConfig = {
     measurementId: "G-L3ZSTPRDHN"
 };
 
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
+function toast(m) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = m; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, 6000);
+}
+window.addEventListener('error', e => { if (e.message) toast('오류: ' + e.message); });
+window.addEventListener('unhandledrejection', e => toast('오류: ' + ((e.reason && e.reason.message) || e.reason)));
+function fail(e) {
+  const m = String((e && e.message) || e);
+  const msg = /permission_denied/i.test(m) ? 'DB 접근 거부(permission_denied): Firebase 콘솔 > Realtime Database > 규칙을 확인하세요' : m;
+  setLobbyError(msg); toast(msg); showScreen('lobby');
+}
+let db;
+try {
+  if (/YOUR_/.test(firebaseConfig.apiKey + firebaseConfig.databaseURL)) throw new Error('firebaseConfig 값이 비어 있습니다');
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+} catch (e) {
+  const msg = 'Firebase 초기화 실패: ' + e.message;
+  setTimeout(() => toast(msg), 300);
+  db = { ref() { throw new Error(msg); } };
+}
 let srvOff = 0;
-db.ref('.info/serverTimeOffset').on('value', sn => { srvOff = sn.val() || 0; });
+try { db.ref('.info/serverTimeOffset').on('value', sn => { srvOff = sn.val() || 0; }); } catch (e) {}
 function sNow() { return Date.now() + srvOff; }
 /* RTDB는 빈 배열/null을 저장하지 않아서 bans/picks/orderVotes가 undefined가 됨 → 트랜잭션 TypeError의 원인 */
 function norm(r) {
@@ -270,7 +300,7 @@ const WEAPONS = [
 const weaponById = id => WEAPONS.find(w => w.id === id);
 
 /* 이미지 프리로드 */
-WEAPONS.forEach(w => { const i = new Image(); i.src = w.img; });
+/* 이미지 경로 탐색은 아래 wimg()/imgFail() 참고 */
 
 /* ============================================================
    3) 상수 / 상태
@@ -290,7 +320,22 @@ const PHASES = [
   { role: 'first', action: 'pick' },
   { role: 'last',  action: 'pick' },
 ];
-const ROLE_NAME = { host: 'P1(호스트)', guest: 'P2(게스트)' };
+function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function teamName(r) {
+  const n = currentRoom && currentRoom[r + 'Name'];
+  return n ? esc(n) + '팀' : (r === 'host' ? 'P1(호스트)' : 'P2(게스트)');
+}
+const ROLE_NAME = { get host() { return teamName('host'); }, get guest() { return teamName('guest'); } };
+function getNick() {
+  const n = el('inputNick').value.trim().slice(0, 8);
+  if (!n) {
+    const i = el('inputNick'); setLobbyError('닉네임을 입력하세요'); toast('닉네임을 입력하세요'); showScreen('lobby');
+    i.classList.remove('err'); void i.offsetWidth; i.classList.add('err'); i.focus(); return '';
+  }
+  try { localStorage.setItem('bpNick', n); } catch (e) {}
+  return n;
+}
+function gbans(r) { const g = r.globalBans; return Array.isArray(g) ? g : Object.values(g || {}); }
 const ACTION_NAME = { ban: '밴', pick: '픽' };
 
 let myRole = null;          // 'host' | 'guest' | 'moderator'
@@ -327,7 +372,7 @@ function otherRole(r) { return r === 'host' ? 'guest' : 'host'; }
 function freshGameState() {
   return {
     status: 'waiting',
-    firstPickRole: null, globalBan: null,
+    firstPickRole: null, globalBans: null,
     orderVotes: { host: null, guest: null }, orderVoteDeadline: null,
     turn: 0, turnDeadline: null,
     bans: { host: [], guest: [] },
@@ -342,7 +387,9 @@ function freshGameState() {
 /* ============================================================
    4) 방 생성 / 입장
    ============================================================ */
-async function createRoom(mode, asRole) {
+async function createRoom(mode, asRole) { try { await createRoom0(mode, asRole); } catch (e) { fail(e); } }
+async function createRoom0(mode, asRole) {
+  const nick = getNick(); if (!nick) return;
   myPlayerId = getPlayerId();
   let roomId = null;
   for (let i = 0; i < 5; i++) {
@@ -353,15 +400,17 @@ async function createRoom(mode, asRole) {
   if (!roomId) { setLobbyError('방 생성 실패. 다시 시도하세요.'); return; }
 
   await db.ref(`rooms/${roomId}`).set(Object.assign({
-    creatorId: myPlayerId, hostId: asRole === 'moderator' ? null : myPlayerId, guestId: null, moderatorId: asRole === 'moderator' ? myPlayerId : null,
+    creatorId: myPlayerId, hostId: asRole === 'moderator' ? null : myPlayerId, hostName: asRole === 'moderator' ? null : nick, moderatorName: asRole === 'moderator' ? nick : null, guestId: null, moderatorId: asRole === 'moderator' ? myPlayerId : null,
     mode: mode, createdAt: sNow()
   }, freshGameState()));
   enterRoom(roomId, asRole === 'moderator' ? 'moderator' : 'host');
 }
 
-async function joinRoom(code, want) {
+async function joinRoom(code, want) { try { await joinRoom0(code, want); } catch (e) { fail(e); } }
+async function joinRoom0(code, want) {
   code = (code || '').trim().toUpperCase();
   if (!code) return;
+  const nick = getNick(); if (!nick) return;
   myPlayerId = getPlayerId();
   setLobbyError('');
   const snap = await db.ref(`rooms/${code}`).get();
@@ -374,7 +423,7 @@ async function joinRoom(code, want) {
   if (want === 'moderator') { if (room.mode === '3p' && !room.moderatorId) seat = 'moderator'; }
   else seat = !room.hostId ? 'host' : (!room.guestId ? 'guest' : null);
   if (!seat) { showScreen('lobby'); setLobbyError(want === 'moderator' ? '사회자 자리가 찼습니다' : '방이 가득 찼습니다'); return; }
-  const upd = { [seat + 'Id']: myPlayerId };
+  const upd = { [seat + 'Id']: myPlayerId, [seat + 'Name']: nick };
   if (room.mode === '2p' && seat === 'guest') {
     upd.status = 'orderVote';
     upd.orderVoteDeadline = sNow() + VOTE_MS;
@@ -405,16 +454,16 @@ async function leaveRoom() {
     if ((r.creatorId || r.hostId) === myPlayerId) {
       await db.ref(`rooms/${currentRoomId}`).remove();
     } else if (myRole === 'moderator') {
-      await db.ref(`rooms/${currentRoomId}`).update({ moderatorId: null });
+      await db.ref(`rooms/${currentRoomId}`).update({ moderatorId: null, moderatorName: null });
     } else if (myRole) {
-      await db.ref(`rooms/${currentRoomId}`).update(Object.assign({ [myRole + 'Id']: null }, freshGameState()));
+      await db.ref(`rooms/${currentRoomId}`).update(Object.assign({ [myRole + 'Id']: null, [myRole + 'Name']: null, rounds: null }, freshGameState()));
     }
   }
   leaveToLobby();
 }
 function leaveToLobby() {
   if (roomRef) { roomRef.off(); roomRef = null; }
-  currentRoomId = null; currentRoom = null; myRole = null; prevRoom = null;
+  currentRoomId = null; currentRoom = null; myRole = null; prevRoom = null; if (typeof setMusic === 'function') setMusic(false);
   document.body.classList.remove('myturn');
   showScreen('lobby');
 }
@@ -429,7 +478,7 @@ function roleInRoom(room, pid) {
   return null;
 }
 
-function updateUI(room) { updateUIcore(room); renderBoard(room); fxDiff(room); }
+function updateUI(room) { updateUIcore(room); renderBoard(room); renderPrev(room); musicSync(room); fxDiff(room); }
 function updateUIcore(room) {
   /* --- 대기 --- */
   if (room.status === 'waiting') {
@@ -439,7 +488,9 @@ function updateUIcore(room) {
     el('modPanel').classList.toggle('hidden', !(isMod && room.mode === '3p'));
     if (isMod && room.mode === '3p') {
       renderModBanGrid(room);
-      el('btnModStart').disabled = !(room.modFirstPick && room.modGlobalBan && room.hostId && room.guestId);
+      el('btnModStart').disabled = !(room.modFirstPick && room.hostId && room.guestId);
+      el('modFirstPick').options[1].innerHTML = 'P1 · ' + ROLE_NAME.host;
+      el('modFirstPick').options[2].innerHTML = 'P2 · ' + ROLE_NAME.guest;
       if (room.modFirstPick) el('modFirstPick').value = room.modFirstPick;
     }
     if (room.mode === '3p') {
@@ -457,7 +508,7 @@ function updateUIcore(room) {
   /* --- 게임 화면 공통 --- */
   showScreen('game');
   el('gameCode').textContent = currentRoomId;
-  el('gameRole').textContent = myRole === 'moderator' ? '사회자' : (myRole === 'host' ? 'P1' : 'P2');
+  el('gameRole').textContent = myRole === 'moderator' ? '사회자' : ROLE_NAME[myRole];
 
   el('panel-vote').classList.add('hidden');
   el('panel-banpick').classList.add('hidden');
@@ -493,7 +544,7 @@ function updateUIcore(room) {
     el('phaseStatus').innerHTML =
       `${ordName} · ${ROLE_NAME[actor]} ${ACTION_NAME[ph.action]} (${room.turn + 1}/8)` +
       `<span class="sub">밴 ${banCount}/4 · 픽 ${pickCount}/4 · ${myRole === 'moderator' ? '관전 중' : (isMine ? '당신의 차례입니다!' : '상대 선택 대기…')}</span>` +
-      (room.globalBan ? `<span class="sub">🚫 글로벌 밴: ${weaponById(room.globalBan).name}</span>` : '');
+      (gbans(room).length ? `<span class="sub">🚫 글로벌 밴: ${gbans(room).map(id => weaponById(id)?.name || id).join(', ')}</span>` : '');
     renderWeaponGrid(room, isMine && ph.action);
     renderLog(room);
     return;
@@ -520,10 +571,10 @@ function updateUIcore(room) {
 function renderPlayerChips(room) {
   const me = pid => pid === myPlayerId ? ' (나)' : '';
   const chips = [
-    { cls: 'p1', txt: 'P1 호스트' + (room.hostId ? me(room.hostId) : ''), empty: !room.hostId },
-    { cls: 'p2', txt: 'P2 게스트' + (room.guestId ? me(room.guestId) : ''), empty: !room.guestId },
+    { cls: 'p1', txt: 'P1 ' + (room.hostName ? esc(room.hostName) + '팀' : '호스트') + (room.hostId ? me(room.hostId) : ''), empty: !room.hostId },
+    { cls: 'p2', txt: 'P2 ' + (room.guestName ? esc(room.guestName) + '팀' : '게스트') + (room.guestId ? me(room.guestId) : ''), empty: !room.guestId },
   ];
-  if (room.mode === '3p') chips.push({ cls: 'mod', txt: '🎤 사회자' + (room.moderatorId ? me(room.moderatorId) : ''), empty: !room.moderatorId });
+  if (room.mode === '3p') chips.push({ cls: 'mod', txt: '🎤 사회자' + (room.moderatorName ? ' ' + esc(room.moderatorName) : '') + (room.moderatorId ? me(room.moderatorId) : ''), empty: !room.moderatorId });
   el('playerChips').innerHTML = chips.map(c =>
     `<span class="chip ${c.cls} ${c.empty ? 'empty' : ''}">${c.txt}</span>`).join('');
 }
@@ -552,7 +603,7 @@ setInterval(updateTimerDisplay, 200);
 
 /* ---------- 무기 그리드 ---------- */
 function weaponState(room, w) {
-  if (room.globalBan === w.id) return { state: 'global' };
+  if (gbans(room).includes(w.id)) return { state: 'global' };
   if (room.bans?.host?.includes(w.id)) return { state: 'banned', by: 'host' };
   if (room.bans?.guest?.includes(w.id)) return { state: 'banned', by: 'guest' };
   if (room.picks?.host?.includes(w.id)) return { state: 'picked', by: 'host' };
@@ -593,11 +644,13 @@ function renderModBanGrid(room) {
   grid.innerHTML = '';
   WEAPONS.forEach(w => {
     const div = document.createElement('div');
-    div.className = 'weapon' + (room.modGlobalBan === w.id ? ' sel' : '');
+    div.className = 'weapon' + (room.modGlobalBans?.[w.id] ? ' sel' : '');
     div.innerHTML = `${wimg(w)}<div class="wname">${w.name}</div>`;
     div.addEventListener('click', () => {
       sfx('click');
-      db.ref(`rooms/${currentRoomId}`).update({ modGlobalBan: w.id });
+      const cur = currentRoom?.modGlobalBans || {}, on = !!cur[w.id];
+      if (!on && Object.keys(cur).length >= 4) return;
+      db.ref(`rooms/${currentRoomId}/modGlobalBans/${w.id}`).set(on ? null : true);
     });
     grid.appendChild(div);
   });
@@ -663,7 +716,7 @@ function renderDone(room) {
     <div class="final-row">${card('host')}${card('guest')}</div>
     <div class="card" style="font-size:0.85rem; color:var(--muted)">
       ${bansTxt}
-      ${room.globalBan ? `<br>🚫 글로벌 밴: ${weaponById(room.globalBan).name}` : ''}
+      ${gbans(room).length ? `<br>🚫 글로벌 밴: ${gbans(room).map(id => weaponById(id)?.name || id).join(', ')}` : ''}
     </div>
     <div style="display:flex;gap:8px"><button style="flex:1" onclick="rematch()">🔁 다시하기</button><button class="secondary" style="flex:1" onclick="leaveRoom()">나가기</button></div>`;
 }
@@ -677,7 +730,7 @@ function turnActor(room) {
 }
 
 function isValidChoice(room, weaponId, action) {
-  if (room.globalBan === weaponId) return false;
+  if (gbans(room).includes(weaponId)) return false;
   if (room.bans.host.includes(weaponId) || room.bans.guest.includes(weaponId)) return false;
   if (action === 'pick' &&
       (room.picks.host.includes(weaponId) || room.picks.guest.includes(weaponId))) return false;
@@ -692,6 +745,7 @@ function applyChoice(room, role, weaponId, action, auto) {
 
 function advanceTurn(room) {
   room.turn += 1;
+  while (room.turn < PHASES.length && phaseDead(room)) room.turn += 1;
   if (room.turn >= PHASES.length) {
     room.status = 'arrange';
     room.arrangeDeadline = sNow() + ARRANGE_MS;
@@ -742,14 +796,14 @@ function resolveFirstPick(vh, vg) {
 async function modStart() {
   if (myRole !== 'moderator' || !currentRoom) return;
   const firstPick = el('modFirstPick').value;
-  const ban = currentRoom.modGlobalBan;
-  if (!firstPick || !ban) return;
+  if (!firstPick) return;
   await db.ref(`rooms/${currentRoomId}`).transaction(room => {
     if (!room || room.status !== 'waiting' || room.mode !== '3p') return;
     room.firstPickRole = firstPick;
-    room.globalBan = ban;
+    room.globalBans = Object.keys(room.modGlobalBans || {});
     room.status = 'banpick';
     room.turn = 0;
+    while (room.turn < PHASES.length && phaseDead(room)) room.turn += 1;
     room.turnDeadline = sNow() + BANPICK_MS;
     return room;
   });
@@ -827,7 +881,7 @@ function tick() {
    8) 이벤트 바인딩
    ============================================================ */
 el('btnCreate2').addEventListener('click', () => createRoom('2p'));
-el('btnCreate3').addEventListener('click', () => openRolePick('create'));
+el('btnCreate3').addEventListener('click', () => { if (getNick()) openRolePick('create'); });
 el('btnJoin').addEventListener('click', () => joinRoom(el('inputRoomCode').value));
 el('inputRoomCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(e.target.value); });
 el('btnLeaveWaiting').addEventListener('click', leaveRoom);
@@ -858,8 +912,20 @@ el('btnArrangeDone').addEventListener('click', arrangeDone);
 /* ============================================================
    9) 추가: 역할 선택 / 사운드 / 이펙트 / 밴픽 현황판
    ============================================================ */
-const EMO = { sword:'🗡️', hammer:'🔨', gun:'🔫', plasma:'⚡', flail:'⛓️', grapple:'🪝', scepter:'🔱', soap:'🧼' };
-function wimg(w) { return `<span class="wimg"><b>${EMO[w.id] || '❔'}</b><img src="${w.img}" alt="" onerror="this.remove()"></span>`; }
+const okSrc = {};
+function imgCands(w) {
+  const m = w.img.match(/^(.*\/)?([^/]+?)\.([^.]+)$/), dir = (m && m[1]) || 'assets/';
+  const out = [w.img];
+  [m && m[2], w.id].filter(Boolean).forEach(st =>
+    ['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP'].forEach(x => out.push(dir + st + '.' + x)));
+  return [...new Set(out)];
+}
+function imgFail(el_) {
+  const w = weaponById(el_.dataset.w); if (!w) return el_.remove();
+  const c = imgCands(w), n = (+el_.dataset.i || 0) + 1;
+  if (n < c.length) { el_.dataset.i = n; el_.src = c[n]; } else el_.style.display = 'none';
+}
+function wimg(w) { return `<span class="wimg"><img data-w="${w.id}" src="${okSrc[w.id] || w.img}" alt="" onerror="imgFail(this)" onload="okSrc[this.dataset.w]=this.getAttribute('src')"></span>`; }
 
 let roleCtx = null;
 function openRolePick(type, room, code) {
@@ -878,11 +944,33 @@ el('rolePlayer').addEventListener('click', () => pickRole('player'));
 el('roleMod').addEventListener('click', () => pickRole('moderator'));
 el('roleCancel').addEventListener('click', () => showScreen('lobby'));
 
+/* 남은 무기가 부족하면 밴/픽 턴을 건너뜀 (글로벌밴이 많을 때) */
+function phaseDead(room) {
+  const free = WEAPONS.filter(w => isValidChoice(room, w.id, 'pick')).length;
+  const picks = room.picks.host.length + room.picks.guest.length;
+  return PHASES[room.turn].action === 'ban' ? free <= 4 - picks : free === 0;
+}
 async function rematch() {
-  if (!currentRoomId || !currentRoom) return;
-  const upd = freshGameState();
-  if (currentRoom.mode === '2p' && currentRoom.guestId) { upd.status = 'orderVote'; upd.orderVoteDeadline = sNow() + VOTE_MS; }
-  await db.ref(`rooms/${currentRoomId}`).update(upd);
+  if (!currentRoomId) return;
+  await db.ref(`rooms/${currentRoomId}`).transaction(room => {
+    if (!room || room.status !== 'done') return;
+    const ord = (p, sw) => sw ? [p[1], p[0]] : p;
+    room.rounds = room.rounds || [];
+    room.rounds.push({ hn: room.hostName || '', gn: room.guestName || '',
+      hb: room.bans.host, gb: room.bans.guest,
+      hp: ord(room.picks.host, room.hostSwapped), gp: ord(room.picks.guest, room.guestSwapped), g: gbans(room) });
+    Object.assign(room, freshGameState());
+    if (room.mode === '2p' && room.guestId) { room.status = 'orderVote'; room.orderVoteDeadline = sNow() + VOTE_MS; }
+    return room;
+  });
+}
+function renderPrev(room) {
+  const nm = id => esc(weaponById(id)?.name || id), L = a => (a || []).map(nm).join(', ') || '-';
+  const rs = (room.rounds || []).map((r, i) =>
+    `<div><b>${i + 1}경기</b> · <span class="p1">${r.hn ? esc(r.hn) + '팀' : 'P1'}</span> 밴 ${L(r.hb)} / 픽 ${L(r.hp)} · ` +
+    `<span class="p2">${r.gn ? esc(r.gn) + '팀' : 'P2'}</span> 밴 ${L(r.gb)} / 픽 ${L(r.gp)}` +
+    ((r.g && r.g.length) ? ` · 🚫G밴 ${L(r.g)}` : '') + `</div>`).reverse().join('');
+  ['prevRounds', 'prevRoundsW'].forEach(id => { el(id).innerHTML = rs; el(id).classList.toggle('hidden', !rs); });
 }
 
 /* ---------- 사운드 (WebAudio 합성, 파일 불필요) ---------- */
@@ -973,10 +1061,46 @@ function renderBoard(room) {
   b.classList.toggle('hidden', !show);
   if (!show) return;
   const side = r => `<div class="bside ${r === 'host' ? 'p1' : 'p2'}"><h4>${ROLE_NAME[r]}${r === myRole ? ' (나)' : ''}</h4><div class="brow"><i style="background:var(--ban)">밴</i>${thumbs(room.bans?.[r] || [], 'ban', 2)}<i style="background:var(--pick)">픽</i>${thumbs(room.picks?.[r] || [], 'pick', 2)}</div></div>`;
-  const g = room.globalBan && weaponById(room.globalBan);
-  b.innerHTML = side('host') + (room.mode === '3p' ? `<div class="bside gbox"><h4>🚫 G밴</h4><div class="brow">${g ? `<span class="th ban">${wimg(g)}</span>` : '<span class="th empty"></span>'}</div></div>` : '') + side('guest');
+  const gb = gbans(room);
+  b.innerHTML = side('host') + (gb.length ? `<div class="bside gbox"><h4>🚫 G밴</h4><div class="brow">${gb.map(id => `<span class="th ban">${wimg(weaponById(id))}</span>`).join('')}</div></div>` : '') + side('guest');
 }
 
+/* ---------- 배경음악 (밴픽 시작 ~ 방 나갈 때까지 루프) ---------- */
+/* 파일명이 다르면 맨 앞에 실제 경로를 추가하세요 (GitHub Pages는 대소문자 구분) */
+const MUSIC_CANDIDATES = ['assets/music.mp3', 'assets/music/music.mp3', 'assets/music.m4a', 'assets/music.ogg', 'assets/music.wav', 'assets/music/bgm.mp3', 'assets/music.MP3', 'assets/music'];
+const music = new Audio();
+music.loop = true; music.volume = 0.35; music.preload = 'auto'; music.setAttribute('playsinline', '');
+let musicIdx = -1, musicWanted = false;
+function musicLoad() { musicIdx++; if (musicIdx < MUSIC_CANDIDATES.length) { music.src = MUSIC_CANDIDATES[musicIdx]; return true; } return false; }
+music.addEventListener('error', () => {
+  if (musicLoad()) { if (musicWanted) playMusic(); }
+  else console.warn('배경음악 파일을 찾지 못했습니다: MUSIC_CANDIDATES 확인');
+});
+function playMusic() {
+  if (musicIdx < 0 && !musicLoad()) return;
+  music.muted = muted;
+  if (music.paused) { const p = music.play(); if (p && p.catch) p.catch(() => {}); }
+}
+function setMusic(want) {
+  musicWanted = want;
+  if (want) playMusic(); else if (!music.paused || music.currentTime) { music.pause(); try { music.currentTime = 0; } catch (e) {} }
+}
+function musicSync(room) { setMusic(room.status === 'banpick' || room.status === 'arrange' || room.status === 'done'); }
+let musicUnlocked = false;
+document.addEventListener('pointerdown', () => {
+  if (musicWanted && music.paused) playMusic();
+  if (!musicUnlocked) {            /* iOS: 첫 터치에서 오디오 잠금 해제 */
+    musicUnlocked = true;
+    if (musicIdx < 0) musicLoad();
+    music.muted = true;
+    const p = music.play();
+    if (p && p.then) p.then(() => { if (!musicWanted) { music.pause(); try { music.currentTime = 0; } catch (e) {} } music.muted = muted; }).catch(() => { musicUnlocked = false; music.muted = muted; });
+  }
+});
+el('btnMute').addEventListener('click', () => { music.muted = muted; });
+el('rotateSkip').addEventListener('click', () => document.body.classList.add('allowPortrait'));
+
+try { el('inputNick').value = localStorage.getItem('bpNick') || ''; } catch (e) {}
 showScreen('lobby');
 </script>
 </body>
